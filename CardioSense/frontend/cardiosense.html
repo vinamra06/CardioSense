@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CardioSense – ECG Arrhythmia Screening</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#FCF4F2; --grid:#F1CFCB; --grid2:#E7B5B0; --ink:#1B2236; --muted:#5E6679;
+  --trace:#C2283D; --ok:#1E7A6B; --warn:#B7791F; --card:#FFFFFF; --line:#E8DAD7;
+  --display:'Bricolage Grotesque',system-ui,sans-serif; --body:'IBM Plex Sans',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--body);color:var(--ink);background:var(--paper);line-height:1.55;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;background-attachment:fixed}
+h1,h2,h3{font-family:var(--display);line-height:1.1;letter-spacing:-.02em}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+header.top{position:sticky;top:0;z-index:20;background:rgba(252,244,242,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.logo{font-family:var(--display);font-weight:800;font-size:1.3rem;display:flex;align-items:center;gap:8px;text-decoration:none}
+nav a{margin-left:22px;text-decoration:none;font-weight:500;font-size:.95rem;color:var(--muted)}
+nav a:hover{color:var(--ink)}
+.hero{padding:56px 0 28px}
+.hero h1{font-size:clamp(2.4rem,6vw,4.4rem);font-weight:800;max-width:15ch}
+.hero p{margin-top:16px;max-width:56ch;color:var(--muted);font-size:1.08rem}
+.hero-actions{margin-top:26px;display:flex;gap:12px;flex-wrap:wrap}
+.live{margin-top:34px;background:var(--card);border:2px solid var(--ink);border-radius:6px;overflow:hidden}
+.live canvas{display:block;width:100%;height:150px}
+.btn{font:600 .98rem var(--body);padding:12px 20px;border-radius:6px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
+.btn:hover{background:#F4E9E6}
+.btn.primary{background:var(--ink);color:#fff}
+.btn.primary:hover{background:#2D3652}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:7px 12px;font-size:.88rem}
+section{padding:44px 0}
+section>.wrap>h2{font-size:clamp(1.6rem,3.4vw,2.2rem);margin-bottom:6px}
+.sub{color:var(--muted);margin-bottom:22px;max-width:62ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:22px}
+.grid2{display:grid;grid-template-columns:1.3fr 1fr;gap:20px}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}nav{display:none}}
+.drop{border:2px dashed var(--grid2);border-radius:8px;padding:30px 18px;text-align:center;background:#FFFBFA;cursor:pointer;transition:.15s}
+.drop.over,.drop:hover{border-color:var(--trace);background:#FFF1F0}
+.drop b{font-family:var(--display);font-size:1.15rem;display:block}
+.drop small{color:var(--muted)}
+.fname{margin-top:10px;font-weight:500;color:var(--ok);min-height:1.4em}
+.presets{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.presets span{color:var(--muted);font-size:.9rem}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{font-size:.88rem;font-weight:600;display:block;margin-bottom:4px}
+input,select{width:100%;font:inherit;padding:10px 11px;border:1.5px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+input:focus,select:focus{border-color:var(--ink);outline:none}
+.full{grid-column:1/-1}
+.steps{display:flex;gap:0;margin:0 0 22px;flex-wrap:wrap}
+.step{flex:1;min-width:130px;padding:12px 14px;border:1.5px solid var(--line);background:#fff;font-weight:600;font-size:.92rem;color:var(--muted);position:relative}
+.step+.step{margin-left:-1.5px}
+.step small{display:block;font-weight:400}
+.step.active{border-color:var(--trace);color:var(--ink);background:#FFF1F0;z-index:1}
+.step.done{border-color:var(--ok);color:var(--ok);z-index:1}
+#results{display:none}
+#results.show{display:block}
+.verdict{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:20px}
+.verdict .card{flex:1;min-width:260px}
+.tag{display:inline-block;font-weight:700;padding:4px 12px;border-radius:99px;font-size:.9rem;color:#fff}
+.tag.ok{background:var(--ok)}.tag.bad{background:var(--trace)}.tag.idle{background:var(--muted)}
+.big{font-family:var(--display);font-size:2.2rem;font-weight:800;margin:10px 0 2px}
+.bar{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:.9rem}
+.bar .nm{width:150px;flex:none}
+.bar .tr{flex:1;height:10px;background:#F3E9E7;border-radius:5px;overflow:hidden}
+.bar .fl{height:100%;background:var(--trace);border-radius:5px;transition:width .6s}
+.bar .pc{width:48px;text-align:right;font-variant-numeric:tabular-nums}
+.gate{display:flex;align-items:center;gap:8px;font-size:.88rem;color:var(--muted);margin-top:12px}
+.ecgbox{background:#fff;border:2px solid var(--ink);border-radius:6px;overflow:hidden}
+.ecgbox canvas{display:block;width:100%;height:290px}
+.ecgtools{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.ecgtools input[type=range]{flex:1;min-width:160px;padding:0}
+.chk{display:flex;align-items:center;gap:6px;font-weight:500;font-size:.92rem}
+.chk input{width:auto}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.85rem;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:20px 0}
+.xai-card{margin:18px 0;background:#fff;border:1px solid var(--line);border-radius:8px;padding:22px}
+.xai-card h3{margin-bottom:10px}
+.xai-explanation{color:var(--ink);line-height:1.7;margin:10px 0}
+.xai-meta{display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:.9rem}
+.xai-landmarks{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px}
+.xai-landmarks div{background:#FFF8F5;border:1px solid var(--line);padding:9px;border-radius:6px;font-size:.88rem}
+.xai-landmarks b{display:block;color:var(--ink)}
+.stat{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px}
+.stat b{font-family:var(--display);font-size:1.7rem;display:block}
+.stat span{font-size:.85rem;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--muted);font-size:.85rem}
+tr.click{cursor:pointer}tr.click:hover{background:#FFF1F0}
+.tbl{max-height:260px;overflow:auto}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.disc{margin-top:22px;padding:14px 16px;border-left:4px solid var(--warn);background:#FFF8EA;font-size:.9rem;border-radius:0 6px 6px 0}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.how h3{font-size:1.15rem;margin-bottom:6px}
+.how p{color:var(--muted);font-size:.93rem}
+footer{padding:30px 0 50px;color:var(--muted);font-size:.88rem;border-top:1px solid var(--line);background:rgba(252,244,242,.92)}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:6px;opacity:0;pointer-events:none;transition:.25s;z-index:50}
+#toast.show{opacity:1}
+.print-only{display:none}
+@media print{
+  body{background:#fff}header.top,.hero,#analyze,#how,.actions,.ecgtools,footer,#toast,.nav-hide{display:none!important}
+  .print-only{display:block}#results{display:block!important}.card,.stat{break-inside:avoid}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="#top"><svg width="30" height="22" viewBox="0 0 30 22" fill="none" stroke="#C2283D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12h6l3-9 5 17 3-8h11"/></svg>CardioSense</a>
+  <nav><a href="#analyze">Analyze ECG</a><a href="#results">Results</a><a href="#how">How it works</a></nav>
+</div></header>
+
+<main id="top">
+<div class="wrap hero">
+  <h1>Screen an ECG for arrhythmias in seconds.</h1>
+  <p>Upload an ECG recording. CardioSense first checks whether it looks normal, then identifies the arrhythmia type, highlights the beats behind each call, and writes a report you can save.</p>
+  <div class="hero-actions">
+    <a class="btn primary" href="#analyze">Analyze an ECG</a>
+    <button class="btn" id="heroDemo">Try a sample recording</button>
+  </div>
+  <div class="live" aria-hidden="true"><canvas id="live"></canvas></div>
+</div>
+
+<section id="analyze"><div class="wrap">
+  <h2>Analyze an ECG recording</h2>
+  <p class="sub">Add a recording and basic details, then run the analysis. Nothing is stored in this demo.</p>
+  <div class="grid2">
+    <div class="card">
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload ECG file">
+        <b>Drop your ECG file here</b>
+        <small>or click to browse &middot; .csv, .txt or .json with one signal column</small>
+        <input type="file" id="file" accept=".csv,.txt,.json,.dat" hidden>
+      </div>
+      <div class="fname" id="fname" aria-live="polite"></div>
+      <div class="presets"><span>No file? Load a sample:</span>
+        <button class="btn sm" data-p="normal">Normal rhythm</button>
+        <button class="btn sm" data-p="pvc">Frequent PVCs</button>
+        <button class="btn sm" data-p="mixed">Mixed arrhythmia</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="fields">
+        <div class="full"><label for="pname">Patient / record name</label><input id="pname" placeholder="e.g. Record 203"></div>
+        <div><label for="age">Age</label><input id="age" type="number" min="0" max="120" placeholder="52"></div>
+        <div><label for="sex">Sex</label><select id="sex"><option>Not specified</option><option>Female</option><option>Male</option></select></div>
+        <div><label for="fs">Sampling rate (Hz)</label><input id="fs" type="number" value="360"></div>
+        <div><label for="lead">Lead</label><select id="lead"><option>MLII</option><option>V1</option><option>V5</option></select></div>
+      </div>
+      <div class="actions" style="margin-top:18px">
+        <button class="btn primary" id="run" disabled>Run analysis</button>
+        <button class="btn" id="reset">Clear</button>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="results"><div class="wrap">
+  <h2>Results</h2>
+  <p class="sub" id="meta"></p>
+  <div class="steps" id="steps">
+    <div class="step" data-s="0">Prepare signal<small>Filter, find beats</small></div>
+    <div class="step" data-s="1">Model 1<small>Normal or abnormal</small></div>
+    <div class="step" data-s="2">Model 2<small>Arrhythmia type</small></div>
+    <div class="step" data-s="3">Report<small>Summary and charts</small></div>
+  </div>
+
+  <div class="verdict">
+    <div class="card">
+      <h3>Model 1: screening</h3>
+      <div class="big" id="m1res">–</div>
+      <span class="tag idle" id="m1tag">Waiting</span>
+      <div class="bar"><span class="nm">Normal</span><span class="tr"><span class="fl" id="b-n" style="width:0;display:block;background:var(--ok)"></span></span><span class="pc" id="p-n">0%</span></div>
+      <div class="bar"><span class="nm">Abnormal</span><span class="tr"><span class="fl" id="b-a" style="width:0;display:block"></span></span><span class="pc" id="p-a">0%</span></div>
+      <div class="gate" id="gate"></div>
+    </div>
+    <div class="card">
+      <h3>Model 2: arrhythmia type</h3>
+      <div class="big" id="m2res">–</div>
+      <span class="tag idle" id="m2tag">Not run</span>
+      <div id="m2bars" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div class="ecgbox"><canvas id="ecg"></canvas></div>
+  <div class="ecgtools">
+    <button class="btn sm" id="prev" aria-label="Earlier">&larr; Earlier</button>
+    <input type="range" id="pos" min="0" max="100" value="0" aria-label="Scroll through recording">
+    <button class="btn sm" id="next" aria-label="Later">Later &rarr;</button>
+    <label class="chk"><input type="checkbox" id="xai" checked> Show model focus</label>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--trace)"></i>ECG trace</span>
+    <span><i style="background:rgba(194,40,61,.18);border:1.5px solid var(--trace)"></i>Abnormal beat</span>
+    <span><i style="background:rgba(247,170,40,.55)"></i>Model focus (explainability)</span>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="xai-card" id="xaiPanel">
+    <h3>Explainable AI — Grad-CAM</h3>
+    <p class="sub" id="xaiEmpty" style="margin:0">Run an ECG analysis to view the model explanation and highlighted signal region.</p>
+    <div id="xaiContent" hidden>
+      <div class="xai-meta"><span id="xaiBeat"></span><span id="xaiClass"></span><span id="xaiConfidence"></span></div>
+      <p class="xai-explanation" id="xaiExplanation"></p>
+      <div class="xai-meta"><b>Important region:</b><span id="xaiRegion"></span></div>
+      <div class="xai-landmarks" id="xaiLandmarks"></div>
+      <p class="sub" style="margin:12px 0 0;font-size:.82rem">Grad-CAM highlights model-sensitive regions; it does not establish clinical causality or provide a medical diagnosis. Landmark locations are algorithmic estimates.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-bottom:10px">Detected abnormal beats</h3>
+    <div class="tbl"><table><thead><tr><th>Time</th><th>Type</th><th>Confidence</th></tr></thead><tbody id="beats"></tbody></table></div>
+    <p class="sub" style="margin:10px 0 0;font-size:.85rem">Select a row to jump to that beat on the ECG.</p>
+  </div>
+
+  <div class="disc"><b>Screening tool, not a diagnosis.</b> CardioSense flags patterns that may need attention. Results should be reviewed by a qualified clinician. <span id="demoNote"><b>Live mode:</b> predictions are generated by the trained CardioSense models.</span></div>
+
+  <div class="actions">
+    <button class="btn primary" id="pdf">Download report (PDF)</button>
+    <button class="btn" id="json">Export results (JSON)</button>
+    <button class="btn" id="again">Analyze another ECG</button>
+  </div>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <h2>How it works</h2>
+  <p class="sub">Two models work in sequence, so normal recordings are cleared quickly and abnormal ones get a closer look.</p>
+  <div class="how">
+    <div class="card"><h3>1. Screen</h3><p>Model 1 looks at the recording and decides whether it appears normal or abnormal. It acts as a gate.</p></div>
+    <div class="card"><h3>2. Classify</h3><p>If the result is abnormal, Model 2 receives the ECG itself and names the arrhythmia type for each flagged beat.</p></div>
+    <div class="card"><h3>3. Explain</h3><p>The beats and waveform regions that influenced each prediction are highlighted on the ECG.</p></div>
+    <div class="card"><h3>4. Report</h3><p>Counts, confidence scores, charts and findings are collected into a report you can print or save.</p></div>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">CardioSense &middot; ECG arrhythmia screening with deep learning &middot; Trained on the MIT-BIH Arrhythmia Database. Not for clinical use.</div></footer>
+<div id="toast" role="status"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const CLS={N:'Normal beat',S:'Supraventricular (APC)',V:'Ventricular (PVC)',F:'Fusion beat',Q:'Unclassifiable'};
+const COL={N:'#1E7A6B',S:'#B7791F',V:'#C2283D',F:'#7A3FA0',Q:'#5E6679'};
+let sig=null,fs=360,beats=[],res=null,start=0,WIN=8,selectedXai=null;
+
+/* ---------- synthetic ECG ---------- */
+const g=(t,m,s,a)=>a*Math.exp(-((t-m)**2)/(2*s*s));
+function beatShape(t,type){
+  if(type==='V')return g(t,-.02,.035,1.5)+g(t,.06,.04,-.5)+g(t,.3,.07,-.55);
+  if(type==='F')return g(t,0,.022,1.0)+g(t,.05,.03,-.3)+g(t,.28,.06,.2)+g(t,-.15,.03,.05);
+  return g(t,-.2,.025,.14)+g(t,-.04,.01,-.15)+g(t,0,.012,1.1)+g(t,.04,.012,-.25)+g(t,.26,.045,.3)
+}
+function synth(kind,secs=24){
+  const n=secs*360,s=new Float32Array(n),bl=[];let t=.7;
+  const rr=()=>.84+(Math.random()-.5)*.06;let i=0;
+  while(t<secs-.6){
+    let type='N',gap=rr();
+    if(kind!=='normal'){
+      const r=Math.random();
+      if(kind==='pvc'&&i>2&&r<.22){type='V';gap=.55;}
+      if(kind==='mixed'&&i>2){if(r<.14){type='V';gap=.55}else if(r<.26){type='S';gap=.58}else if(r<.31){type='F';gap=.7}}
+    }
+    bl.push({t,type});
+    t+=gap; if(type==='V'||type==='S')t+=.2; i++;
+  }
+  bl.forEach(b=>{const c=Math.round(b.t*360);for(let k=-120;k<=140;k++){const j=c+k;if(j>=0&&j<n)s[j]+=beatShape(k/360,b.type)}});
+  for(let j=0;j<n;j++)s[j]+=.03*Math.sin(2*Math.PI*.3*j/360)+(Math.random()-.5)*.03;
+  return{s,bl}
+}
+
+/* ---------- uploaded file parsing + simple beat finder ---------- */
+function parse(text){
+  const nums=[];text.split(/[\r\n]+/).forEach(l=>{const p=l.split(/[,;\s]+/).filter(x=>x!=='');
+    const v=parseFloat(p.length>1&&isNaN(p[0])===false&&p.length>=2?p[1]:p[0]);if(!isNaN(v))nums.push(v)});
+  return Float32Array.from(nums)
+}
+function findBeats(s,fs){
+  const n=s.length,m=s.reduce((a,b)=>a+b,0)/n;let mx=0;for(const v of s)mx=Math.max(mx,Math.abs(v-m));
+  const th=.55*mx,ref=Math.round(.25*fs),out=[];let last=-ref;
+  for(let i=1;i<n-1;i++)if(s[i]-m>th&&s[i]>=s[i-1]&&s[i]>=s[i+1]&&i-last>ref){out.push({t:i/fs,type:'N'});last=i}
+  const rr=out.slice(1).map((b,i)=>b.t-out[i].t).sort((a,b)=>a-b),med=rr[Math.floor(rr.length/2)]||.85;
+  out.forEach((b,i)=>{if(i>0&&b.t-out[i-1].t<.78*med)b.type=Math.random()<.6?'V':'S'});
+  return out
+}
+
+/* ---------- demo inference (replace with backend call) ---------- */
+
+/* ---------- Real CardioSense backend inference ---------- */
+async function analyzeECG(sig, fs, beats) {
+  const response = await fetch("http://127.0.0.1:8000/api/analyze", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      signal: Array.from(sig),
+      fs: fs
+    })
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || "ECG analysis failed");
+  }
+
+  return data;
+}
+
+/* ---------- ECG drawing ---------- */
+function setup(c,h){const d=devicePixelRatio||1,w=c.parentElement.clientWidth;c.width=w*d;c.height=h*d;const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);return{x,w,h}}
+function grid(x,w,h,pps){
+  x.fillStyle='#FFFBFA';x.fillRect(0,0,w,h);const mn=.04*pps;
+  for(let i=0,px=0;px<w;i++,px=i*mn){x.strokeStyle=i%5?'#F6DAD6':'#E9B9B3';x.lineWidth=i%5?.6:1;x.beginPath();x.moveTo(px,0);x.lineTo(px,h);x.stroke()}
+  for(let i=0,py=0;py<h;i++,py=i*mn){x.strokeStyle=i%5?'#F6DAD6':'#E9B9B3';x.lineWidth=i%5?.6:1;x.beginPath();x.moveTo(0,py);x.lineTo(w,py);x.stroke()}
+}
+function drawECG(){
+  if(!sig)return;const c=$('ecg'),{x,w,h}=setup(c,290),pps=w/WIN,t0=start,mn=.04*pps,
+    base=Math.round(h*.68/mn)*mn,amp=10*mn;grid(x,w,h,pps);
+  const showX=$('xai').checked;
+  // Draw actual Grad-CAM values returned by the backend, aligned to each R-peak.
+  if(showX){
+    beats.forEach(b=>{
+      if(!b.xai || !Array.isArray(b.xai.heatmap))return;
+      const heat=b.xai.heatmap, left=b.t-72/fs;
+      for(let j=0;j<heat.length;j++){
+        const t=left+j/fs;
+        if(t<t0 || t>t0+WIN)continue;
+        const px=(t-t0)*pps, alpha=Math.max(0,Math.min(.48,Number(heat[j])*.42));
+        if(alpha>.025){x.fillStyle=`rgba(247,170,40,${alpha})`;x.fillRect(px,14,Math.max(1,pps/fs),h-28)}
+      }
+    });
+  }
+  beats.forEach(b=>{if(b.t<t0-1||b.t>t0+WIN+1)return;const px=(b.t-t0)*pps;
+    if(b.type!=='N'){
+      x.fillStyle='rgba(194,40,61,.10)';x.strokeStyle='#C2283D';x.lineWidth=1.3;x.fillRect(px-pps*.2,14,pps*.4,h-28);x.strokeRect(px-pps*.2,14,pps*.4,h-28);
+      x.fillStyle=COL[b.type];x.font='700 12px IBM Plex Sans,sans-serif';x.textAlign='center';x.fillText(b.type+' · '+Math.round(b.conf*100)+'%',px,10)
+    }else{x.fillStyle=COL.N;x.globalAlpha=.7;x.beginPath();x.arc(px,h-8,3,0,7);x.fill();x.globalAlpha=1}
+  });
+  x.strokeStyle='#1B2236';x.lineWidth=1.8;x.lineJoin='round';x.beginPath();
+  const i0=Math.max(0,Math.floor(t0*fs)),i1=Math.min(sig.length,Math.ceil((t0+WIN)*fs));
+  let mx=0;for(let i=0;i<sig.length;i+=7)mx=Math.max(mx,Math.abs(sig[i]));const sc=mx>0&&mx<5?1:1/(mx||1)*1.1;
+  for(let i=i0;i<i1;i++){const px=(i/fs-t0)*pps,py=base-sig[i]*sc*amp;i===i0?x.moveTo(px,py):x.lineTo(px,py)}x.stroke();
+  x.fillStyle='#5E6679';x.font='11px IBM Plex Sans,sans-serif';x.textAlign='left';x.fillText(Math.round(t0)+'s',4,h-4);x.textAlign='right';x.fillText(Math.round(t0+WIN)+'s',w-4,h-4)
+}
+function setPos(t){const mx=Math.max(0,sig.length/fs-WIN);start=Math.min(mx,Math.max(0,t));$('pos').value=mx?start/mx*100:0;drawECG()}
+
+/* ---------- hero animation ---------- */
+(function(){const c=$('live');let off=0;const bt=synth('normal',10).s;
+  function f(){const{x,w,h}=setup(c,150),pps=w/6;grid(x,w,h,pps);x.strokeStyle='#C2283D';x.lineWidth=2;x.beginPath();
+    for(let px=0;px<w;px++){const i=Math.floor(((px/pps+off)*360))%bt.length;const y=h*.65-bt[i]*38;px?x.lineTo(px,y):x.moveTo(px,y)}x.stroke();
+    off+=.012;if(!matchMedia('(prefers-reduced-motion:reduce)').matches)requestAnimationFrame(f)}f()})();
+
+/* ---------- UI flow ---------- */
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}
+function load(s,name,b){sig=s;beats=b;$('fname').textContent='Loaded: '+name+' ('+(s.length/fs).toFixed(0)+' s)';$('run').disabled=false;$('pname').value=$('pname').value||name}
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{fs=360;$('fs').value=360;const r=synth(b.dataset.p);load(r.s,b.textContent+' sample',r.bl);toast('Sample loaded')});
+$('heroDemo').onclick=async()=>{fs=360;const r=synth('mixed');load(r.s,'Mixed arrhythmia sample',r.bl);$('analyze').scrollIntoView();setTimeout(run,500)};
+const drop=$('drop');
+drop.onclick=()=>$('file').click();drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}};
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>handle(e.dataTransfer.files[0]));$('file').onchange=e=>handle(e.target.files[0]);
+function handle(f){if(!f)return;const r=new FileReader();r.onload=()=>{let s;
+  try{s=f.name.endsWith('.json')?Float32Array.from(JSON.parse(r.result).flat?.()||JSON.parse(r.result)):parse(r.result)}catch(e){s=[]}
+  if(s.length<fs*3){toast('Could not read at least 3 seconds of signal. Check the file and sampling rate.');return}
+  fs=+$('fs').value||360;load(s,f.name,findBeats(s,fs))};r.readAsText(f)}
+
+
+function renderXai(){
+  const items=(res && Array.isArray(res.xai))?res.xai:[];
+  beats.forEach((b,i)=>{b.xai=null;b.beatIndex=i+1});
+  items.forEach(item=>{
+    const idx=Number(item.beat_index)-1;
+    if(idx>=0 && idx<beats.length)beats[idx].xai=item;
+  });
+  const available=beats.filter(b=>b.xai);
+  if(!available.length){
+    $('xaiEmpty').textContent='No Grad-CAM explanation was returned. This can happen when Model 1 flags no beats or the backend does not return XAI data.';
+    $('xaiContent').hidden=true;
+    return;
+  }
+  let chosen=selectedXai?available.find(b=>b.beatIndex===selectedXai):null;
+  if(!chosen)chosen=available[0];
+  selectedXai=chosen.beatIndex;
+  const d=chosen.xai, lm=d.landmarks||{}, region=d.important_region||{};
+  $('xaiEmpty').textContent='Select an abnormal beat in the table below to inspect its explanation.';
+  $('xaiContent').hidden=false;
+  $('xaiBeat').textContent=`Beat ${d.beat_index} · ${Number(d.time).toFixed(2)} s`;
+  $('xaiClass').textContent=`Class: ${CLS[d.type]||d.type}`;
+  $('xaiConfidence').textContent=`Model 2 confidence: ${(Number(d.confidence)*100).toFixed(1)}%`;
+  $('xaiExplanation').textContent=d.explanation||'No text explanation was returned.';
+  $('xaiRegion').textContent=`${Number(region.start_seconds||0).toFixed(3)}–${Number(region.end_seconds||0).toFixed(3)} s within the 216-sample beat`;
+  const landmarkRows=[['P-wave candidate',lm.p_peak_sample],['QRS start',lm.qrs_start_sample],['R-peak',lm.r_peak_sample],['QRS end',lm.qrs_end_sample],['T-wave candidate',lm.t_peak_sample]];
+  $('xaiLandmarks').innerHTML=landmarkRows.map(([label,value])=>`<div><b>${label}</b>${value==null?'Not detected':`${(Number(value)/fs).toFixed(3)} s from beat start (${value} samples)`}</div>`).join('')+
+    `<div><b>QRS end method</b>${lm.qrs_end_method||'Not available'}</div>`;
+}
+
+async function run() {
+  if (!sig) return;
+
+  fs = +$('fs').value || 360;
+
+  if (fs !== 360) {
+    toast("Please use a 360 Hz ECG recording.");
+    return;
+  }
+
+  $('results').classList.add('show');
+  $('results').scrollIntoView({ behavior: 'smooth' });
+  $('run').disabled = true;
+
+  try {
+    $('m1res').textContent = 'Analyzing...';
+    $('m2res').textContent = 'Waiting...';
+    setStep(0);
+
+    res = await analyzeECG(sig, fs, beats);
+    beats = res.beats;
+
+    setStep(1);
+
+    const abnormal = res.m1.abnormal >0;
+
+    $('m1res').textContent = abnormal ? 'Abnormal' : 'Normal';
+    $('m1tag').textContent = abnormal
+      ? 'Arrhythmia suspected'
+      : 'No arrhythmia pattern found';
+    $('m1tag').className = 'tag ' + (abnormal ? 'bad' : 'ok');
+
+    $('b-n').style.width = res.m1.normal * 100 + '%';
+    $('b-a').style.width = res.m1.abnormal * 100 + '%';
+    $('p-n').textContent = (res.m1.normal * 100).toFixed(1) + '%';
+    $('p-a').textContent = (res.m1.abnormal * 100).toFixed(1) + '%';
+
+    $('gate').textContent = abnormal
+      ? 'Model 1 passed abnormal beats to Model 2.'
+      : 'Model 2 was skipped because Model 1 classified all beats as normal.';
+
+    setStep(2);
+
+    if (res.m2) {
+      const top = Object.entries(res.m2)
+        .sort((a, b) => b[1] - a[1]);
+
+      $('m2res').textContent = CLS[top[0][0]];
+      $('m2tag').textContent = 'Most frequent predicted type';
+      $('m2tag').className = 'tag bad';
+
+      $('m2bars').innerHTML = top.map(([k, v]) =>
+        `<div class="bar">
+          <span class="nm">${CLS[k]}</span>
+          <span class="tr">
+            <span class="fl" style="width:${v * 100}%;display:block;background:${COL[k]}"></span>
+          </span>
+          <span class="pc">${(v * 100).toFixed(1)}%</span>
+        </div>`
+      ).join('');
+    } else {
+      $('m2res').textContent = 'Not needed';
+      $('m2tag').textContent = 'Skipped';
+      $('m2tag').className = 'tag idle';
+      $('m2bars').innerHTML =
+        '<p style="color:var(--muted)">No abnormal beats were flagged by Model 1.</p>';
+    }
+
+    renderXai();
+    fill();
+    drawECG();
+    setStep(3, true);
+    $('demoNote').innerHTML = '<b>Live inference:</b> Results generated by the trained CardioSense models.';
+    setPos(0);
+
+    toast('ECG analysis completed successfully');
+
+  } catch (error) {
+    console.error(error);
+    toast(error.message || 'Unable to analyze ECG.');
+    $('m1res').textContent = 'Analysis failed';
+    $('m2res').textContent = 'Not available';
+  } finally {
+    $('run').disabled = false;
+  }
+}
+
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function setStep(n,all){document.querySelectorAll('.step').forEach((s,i)=>{s.className='step'+(i<n||all?' done':i===n?' active':'')})}
+function fill(){
+  const c={N:0,S:0,V:0,F:0,Q:0};beats.forEach(b=>c[b.type]++);const ab=beats.length-c.N,dur=sig.length/fs,hr=Math.round(beats.length/dur*60);
+  $('meta').textContent=($('pname').value||'Unnamed record')+' · '+($('age').value?$('age').value+' yrs · ':'')+$('sex').value+' · Lead '+$('lead').value+' · '+fs+' Hz · '+dur.toFixed(0)+' s · '+new Date().toLocaleString();
+  $('stats').innerHTML=[['Total beats',beats.length],['Normal beats',c.N],['Abnormal beats',ab],['Abnormal share',(ab/Math.max(beats.length,1)*100).toFixed(1)+'%'],['Avg heart rate',hr+' bpm']].map(([l,v])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+  const list=beats.filter(b=>b.type!=='N');
+  $('beats').innerHTML=list.length?list.map(b=>`<tr class="click" tabindex="0" data-t="${b.t}" data-index="${b.beatIndex}"><td>${b.t.toFixed(2)} s</td><td><b style="color:${COL[b.type]}">${CLS[b.type]}</b></td><td>${Math.round(b.conf*100)}%</td></tr>`).join(''):'<tr><td colspan="3" style="color:var(--muted)">No abnormal beats detected.</td></tr>';
+  document.querySelectorAll('tr.click').forEach(r=>{const go=()=>{selectedXai=Number(r.dataset.index);renderXai();setPos(+r.dataset.t-WIN/2);$('xaiPanel').scrollIntoView({behavior:'smooth',block:'nearest'})};r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter')go()}})
+}
+$('run').onclick=run;
+$('reset').onclick=$('again').onclick=()=>{sig=null;beats=[];res=null;selectedXai=null;$('xaiContent').hidden=true;$('xaiEmpty').textContent='Run an ECG analysis to view the model explanation and highlighted signal region.';$('fname').textContent='';$('run').disabled=true;$('file').value='';$('results').classList.remove('show');$('analyze').scrollIntoView({behavior:'smooth'})};
+$('pos').oninput=e=>setPos(e.target.value/100*Math.max(0,sig.length/fs-WIN));
+$('prev').onclick=()=>setPos(start-WIN/2);$('next').onclick=()=>setPos(start+WIN/2);$('xai').onchange=drawECG;
+$('pdf').onclick=()=>window.print();
+$('json').onclick=()=>{const c={};beats.forEach(b=>c[b.type]=(c[b.type]||0)+1);
+  const o={record:$('pname').value,fs,model1:res.m1,model2:res.m2,beat_counts:c,abnormal_beats:beats.filter(b=>b.type!=='N'),xai:res.xai||[]};
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:'application/json'}));a.download='cardiosense_report.json';a.click();toast('Results exported')};
+addEventListener('resize',()=>sig&&drawECG());
+</script>
+</body>
+</html>
